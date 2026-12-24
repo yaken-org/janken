@@ -12,6 +12,8 @@ type GameResult = {
   comment: string
 }
 
+const AI_MODEL = 'Qwen4-35B-FP8'
+
 const HANDS: Array<{ hand: Hand; emoji: string }> = [
   { hand: 'グー', emoji: '✊' },
   { hand: 'チョキ', emoji: '✌️' },
@@ -126,7 +128,7 @@ async function generateComment(
         ? 'あなた（AI）の勝ち'
         : 'あいこ（引き分け）'
   const res = await client.chat.completions.create({
-    model: 'nvidia/Qwen3.8-27B-NVFP4',
+    model: AI_MODEL,
     messages: [
       {
         role: 'system',
@@ -141,12 +143,18 @@ async function generateComment(
     max_tokens: 2048,
   })
   const msg = res.choices[0]?.message as
-    | { content?: string; reasoning?: string }
+    | { content?: string; reasoning?: string; reasoning_content?: string }
     | undefined
   const raw = (msg?.content ?? '').trim()
   // content優先。無ければreasoningの最終行から一文を拾う
   const text =
-    raw || (msg?.reasoning ?? '').trim().split('\n').filter(Boolean).pop() || ''
+    raw ||
+    (msg?.reasoning ?? msg?.reasoning_content ?? '')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .pop() ||
+    ''
   const comment = text.replace(/^["「『]|["」』]$/g, '').slice(0, 60)
   if (!comment) {
     throw new Error(`AIのコメントを取得できませんでした: ${JSON.stringify(msg)}`)
@@ -181,7 +189,7 @@ const playJanken = createServerFn({ method: 'POST' })
         : ''
 
     const stream = await client.chat.completions.create({
-      model: 'nvidia/Qwen3.8-27B-NVFP4',
+      model: AI_MODEL,
       messages: [
         {
           role: 'system',
